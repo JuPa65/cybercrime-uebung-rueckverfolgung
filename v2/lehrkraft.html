@@ -16,6 +16,10 @@ tr.bad td{background:#3a1220}
 #big{position:fixed;inset:0;background:#fff;display:none;align-items:center;justify-content:center;flex-direction:column;z-index:9;cursor:pointer}
 #big #qrBig{width:min(70vh,80vw)}#big .code{font-size:60px}
 .sm{padding:4px 8px;font-size:13px;margin:4px 2px 0 0;min-height:32px}
+.pl{list-style:none;margin:0;padding:0}
+.pl button{width:100%;display:grid;grid-template-columns:5em 1fr auto;gap:8px;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;min-height:36px;padding:4px 6px;font-size:14px}
+.pl li.on button{background:var(--blue);color:var(--on);font-weight:700}.pl li.done button{color:var(--mut)}
+.pl em{font-style:normal;font-size:11px;letter-spacing:.08em;background:#ffe45c;color:#111;padding:1px 6px;align-self:center}
 #uT{font-size:44px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1;color:#fff;text-shadow:0 0 16px var(--blue)}#uT.over{color:var(--err);text-shadow:none}
 .toast{position:fixed;top:14px;right:14px;background:var(--blue);color:var(--on);font-weight:700;padding:14px 20px;border-radius:10px;font-size:20px;display:none;z-index:10}
 </style></head><body>
@@ -66,13 +70,17 @@ function kennwortForm(msg = '') {
   $('lb').onclick = async () => { try { LOES = await entschluesseln($('lp').value); localStorage.setItem('ccu-lpw', $('lp').value); sid ? verbinden() : sitzungForm(); } catch { kennwortForm('Kennwort falsch'); } };
 }
 function neuerCode() { const z = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; return Array.from(crypto.getRandomValues(new Uint8Array(5)), x => z[x % z.length]).join(''); }
+// Merkliste der hier angelegten Sitzungen (nur in diesem Browser, die Daten selbst liegen in der Datenbank)
+function liste() { try { return JSON.parse(localStorage.getItem('ccu-liste') || '[]'); } catch { return []; } }
 function sitzungForm() {
   app.innerHTML = `<div class="card" style="max-width:520px"><h2>Neue Sitzung</h2>
    <p>Kurs <input id="ku" placeholder="z. B. P 26/1 A"></p>
    <p>Teams <select id="tn"><option>4</option><option selected>5</option><option value="6">6 (mit Kojak)</option></select></p>
    <button class="pri" id="mk">Sitzung anlegen</button>
-   <hr><p>Oder vorhandenen Sitzungscode öffnen: <input id="alt" size="8" style="text-transform:uppercase"> <button id="op">Öffnen</button></p></div>`;
-  $('mk').onclick = async () => { sid = neuerCode(); await st.set(`s/${sid}/meta`, { kurs: $('ku').value.trim(), teams: Number($('tn').value), runde: 'm1r1', offen: false, angelegt: st.ts }); localStorage.setItem('ccu-sid', sid); verbinden(); };
+   <hr><p>Oder vorhandenen Sitzungscode öffnen: <input id="alt" size="8" style="text-transform:uppercase"> <button id="op">Öffnen</button></p>
+   ${liste().length ? `<p class="muted" style="margin-bottom:4px">Frühere Sitzungen auf diesem Gerät:</p>${liste().map(x => `<button class="sm" data-alt="${esc(x.sid)}">${esc(x.sid)} | ${esc(x.kurs || 'ohne Namen')} | ${new Date(x.d).toLocaleDateString('de-DE')}</button>`).join('')}` : ''}</div>`;
+  app.querySelectorAll('[data-alt]').forEach(b => b.onclick = () => { sid = b.dataset.alt; localStorage.setItem('ccu-sid', sid); verbinden(); });
+  $('mk').onclick = async () => { sid = neuerCode(); await st.set(`s/${sid}/meta`, { kurs: $('ku').value.trim(), teams: Number($('tn').value), runde: 'm1r1', offen: false, angelegt: st.ts }); localStorage.setItem('ccu-sid', sid); localStorage.setItem('ccu-liste', JSON.stringify([{ sid, kurs: $('ku').value.trim(), d: Date.now() }, ...liste()].slice(0, 20))); verbinden(); };
   $('op').onclick = () => { sid = $('alt').value.trim().toUpperCase(); if (sid) { localStorage.setItem('ccu-sid', sid); verbinden(); } };
 }
 
@@ -152,7 +160,8 @@ function render() {
     else s = `${Object.keys(i.sel || {}).length} von ${r.karten.length} zugeordnet${v.st === 'fehler' ? ' (nach Fehler)' : ''}`;
     const b = bon(e), j = jok(e);
     return `<div style="border-color:${TEAMS[e].farbe}"><b>EG ${e}</b> ${esc(TEAMS[e].name)}<br>${s}${b ? `<br>Bonus +${b}` : ''}${j ? '<br>Joker −1' : ''}<br>
-      <button class="sm" data-b="1" data-e="${e}">+1 Bonus</button>${b ? `<button class="sm" data-b="-1" data-e="${e}">Bonus zurück</button>` : ''}<button class="sm" data-j="${e}" ${!j && jokerWoanders(e) ? 'disabled title="Joker in dieser Mission schon genutzt"' : ''}>${j ? 'Joker zurück' : 'Joker −1'}</button>${v.st === 'ok' ? `<button class="sm" data-u="${e}">Urteil zurücknehmen</button>` : ''}</div>`;
+      <button class="sm" data-b="1" data-e="${e}">+1 Bonus</button>${b ? `<button class="sm" data-b="-1" data-e="${e}">Bonus zurück</button>` : ''}<button class="sm" data-j="${e}" ${!j && jokerWoanders(e) ? 'disabled title="Joker in dieser Mission schon genutzt"' : ''}>${j ? 'Joker zurück' : 'Joker −1'}</button>${v.st === 'ok' ? `<button class="sm" data-u="${e}">Urteil zurücknehmen</button>` : ''}
+      ${v.st === 'fehler' && v.bis > st.now() ? `<button class="sm" data-su="${e}">Sperre aufheben</button>` : v.st !== 'ok' ? `<br><button class="sm ok" data-mo="${e}" title="Von Hand werten, falls das Tablet des Teams ausfällt">✔ Fertig</button><button class="sm err" data-mf="${e}" title="Von Hand werten, falls das Tablet des Teams ausfällt">✘ Fehler</button>` : ''}</div>`;
   }).join('');
   const u = uhr(), ph = PH(), bf = LOES.bonus?.[meta.runde];
   const uhrKarte = `<div class="card"><h3 style="margin-top:0">Uhr</h3><div class="muted">${u.q ? 'Kurzwecker' : `Phase ${u.i + 1} von ${ph.length}: <b>${esc(ph[u.i]?.[2] || '')}</b> (Minute ${ph[u.i]?.[0]} bis ${ph[u.i]?.[1]})`}</div><div id="uT"></div>
@@ -160,6 +169,7 @@ function render() {
       <p class="muted" style="font-size:13px;margin:0">Kurzwecker ${[[30, '30 s'], [60, '1 min'], [120, '2 min'], [180, '3 min'], [300, '5 min']].map(([q, t]) => `<button class="sm" data-q="${q}">${t}</button>`).join('')}</p>
       <p class="muted" style="font-size:13px">${ph[u.i + 1] ? 'Danach: ' + esc(ph[u.i + 1][2]) + ' (' + (ph[u.i + 1][1] - ph[u.i + 1][0]) + ' min)' : 'Letzte Phase'}</p>
       <button id="bBeamer" class="pri">Beamer-Seite öffnen</button> <button id="bTon">Ton am Beamer: ${meta.ton === false ? 'aus' : 'an'}</button></div>`;
+  const phasenKarte = `<div class="card"><h3 style="margin-top:0">Phasen</h3><ol class="pl">${ph.map((p, i) => `<li class="${i === u.i ? 'on' : i < u.i ? 'done' : ''}"><button data-p="${i}"><b>${p[0]} bis ${p[1]}</b><span>${esc(p[2])}</span>${p[3] ? '<em>WERTUNG</em>' : ''}</button></li>`).join('')}</ol></div>`;
   const bonusKarte = bf ? `<div class="card"><h3 style="margin-top:0">Bonusfrage dieser Runde (+1)</h3><p>${esc(bf.frage)}</p><details id="bfD" ${bonusOffen ? 'open' : ''}><summary>Antwort zeigen</summary><p><b>${esc(bf.antwort)}</b></p></details></div>` : '';
   const pkt = Array.from({ length: n }, (_, i) => i + 1).map(e => { const per = Object.keys(RUNDEN).map(k => rundenPunkte(meta, alle.v, k, e)); return `<tr><td><span class="pill" style="background:${TEAMS[e].farbe}">EG ${e}</span> ${esc(TEAMS[e].name)}</td>${per.map(p => `<td>${p || ''}</td>`).join('')}<td><b>${per.reduce((a, b) => a + b, 0)}</b></td></tr>`; }).join('');
   const qrKarte = `<div class="card"><div id="qr"></div><div class="code">${sid}</div><p class="muted" style="text-align:center;word-break:break-all;font-size:12px">${esc(studUrl())}</p><button class="pri" id="bBig" style="width:100%">QR groß anzeigen</button></div>`;
@@ -167,8 +177,9 @@ function render() {
     <div class="card"><h3 style="margin-top:0">Runde</h3><div class="rb">${runden}</div>
       <p style="margin-bottom:0">${meta.offen ? '<b class="r">freigegeben</b>' : '<b class="muted">gesperrt (Studierende warten)</b>'}</p>
       <p><button class="${meta.offen ? '' : 'pri'}" id="bOffen">${meta.offen ? 'Runde sperren' : 'Runde freigeben'}</button> <button id="bReset">Runde zurücksetzen</button></p></div>
-    <div class="card"><h3 style="margin-top:0">Punkte</h3><table><tr><th>Team</th>${Object.keys(RUNDEN).map(k => `<th>${k.slice(2).toUpperCase()}</th>`).join('')}<th>Summe</th></tr>${pkt}</table>
-      <p class="muted" style="font-size:13px">Platzpunkte, Bonus und Joker stehen automatisch auf der Beamer-Seite.</p><button id="bNeu">Neue Sitzung</button></div>${qrKarte}
+    ${phasenKarte}<div class="card"><h3 style="margin-top:0">Punkte</h3><table><tr><th>Team</th>${Object.keys(RUNDEN).map(k => `<th>${k.slice(2).toUpperCase()}</th>`).join('')}<th>Summe</th></tr>${pkt}</table>
+      <p class="muted" style="font-size:13px">Platzpunkte, Bonus und Joker stehen automatisch auf der Beamer-Seite.</p><button id="bDruck" class="pri">Punktestand drucken (PDF)</button> <button id="bNeu">Neue Sitzung</button>
+      <p class="muted" style="font-size:13px;margin-bottom:0">Die Sitzung wird laufend gespeichert und lässt sich später über ihren Code wieder öffnen.</p></div>${qrKarte}
   </div><div>${pruef}${bonusKarte}<div class="card"><h3 style="margin-top:0">${esc(r.mission + ' ' + r.titel)}</h3><div class="tm">${kacheln}</div></div></div></div>`;
   $('qr').innerHTML = qrSvg();
   app.querySelectorAll('[data-r]').forEach(b => b.onclick = () => st.update(`s/${sid}/meta`, { runde: b.dataset.r, offen: false }));
@@ -186,8 +197,26 @@ function render() {
   app.querySelectorAll('[data-b]').forEach(b => b.onclick = () => st.set(`s/${sid}/meta/b/${meta.runde}/${b.dataset.e}`, Math.max(0, bon(b.dataset.e) + Number(b.dataset.b)) || null));
   app.querySelectorAll('[data-j]').forEach(b => b.onclick = () => st.set(`s/${sid}/meta/j/${meta.runde}/${b.dataset.j}`, jok(b.dataset.j) ? null : 1));
   app.querySelectorAll('[data-u]').forEach(b => b.onclick = () => { if (confirm(`Urteil „Richtig“ für EG ${b.dataset.u} zurücknehmen? Die Meldung steht dann wieder zur Prüfung an.`)) st.remove(`s/${sid}/v/${meta.runde}/${b.dataset.u}`); });
+  app.querySelectorAll('[data-p]').forEach(b => b.onclick = () => uhrPhase(Number(b.dataset.p)));
+  // Rückfall ohne Tablet: die Lehrkraft wertet ein Team von Hand
+  app.querySelectorAll('[data-mo]').forEach(b => b.onclick = () => { const platz = freierPlatz(); st.set(`s/${sid}/v/${meta.runde}/${b.dataset.mo}`, { st: 'ok', platz, pts: PUNKTE[platz - 1] || 0, t: st.now(), hand: true }); });
+  app.querySelectorAll('[data-mf]').forEach(b => b.onclick = async () => { await st.set(`s/${sid}/v/${meta.runde}/${b.dataset.mf}`, { st: 'fehler', bis: st.now() + STRAFE_SEK * 1000, t: st.now(), hand: true }); await st.remove(`s/${sid}/in/${meta.runde}/${b.dataset.mf}`); });
+  app.querySelectorAll('[data-su]').forEach(b => b.onclick = () => st.remove(`s/${sid}/v/${meta.runde}/${b.dataset.su}`));
+  $('bDruck').onclick = drucken;
   const upd = () => { const l = uhrRest(), t = $('uT'); if (t) { t.textContent = fmt(l); t.className = l < 0 ? 'over' : ''; } let neu = false; app.querySelectorAll('[data-bis]').forEach(x => { const l = Math.ceil((+x.dataset.bis - st.now()) / 1000); if (l <= 0) neu = true; x.textContent = '0:' + String(Math.max(0, l)).padStart(2, '0'); }); if (neu) render(); };
   upd(); tick = setInterval(upd, 500);
 }
 $('big').onclick = () => { $('big').style.display = 'none'; };
+// Punktestand als Druckansicht in einem eigenen Fenster; im Druckdialog „Als PDF speichern“ wählen
+function drucken() {
+  const rk = Object.keys(RUNDEN), n = meta.teams || 5;
+  const z = Array.from({ length: n }, (_, i) => i + 1).map(e => { const per = rk.map(k => rundenPunkte(meta, alle.v, k, e)); return { e, per, sum: per.reduce((a, b) => a + b, 0) }; }).sort((a, b) => b.sum - a.sum || a.e - b.e);
+  const html = `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><title>Punktestand ${esc(meta.kurs || sid)}</title><style>body{font-family:Arial,sans-serif;margin:18mm;color:#111}h1{font-size:20pt;margin:0 0 2mm}p{margin:0 0 6mm;color:#444}table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid #999;padding:3mm 2mm;text-align:right}th:nth-child(-n+2),td:nth-child(-n+2){text-align:left}td i{display:inline-block;width:4mm;height:4mm;margin-right:2mm;vertical-align:-0.5mm}td:last-child{font-weight:700;font-size:13pt}</style></head><body>
+    <h1>Einsatzbefehl Ermittlung Rückverfolgung: Punktestand</h1><p>Kurs ${esc(meta.kurs || 'ohne Namen')} | ${new Date().toLocaleDateString('de-DE')} | Sitzung ${esc(sid)}</p>
+    <table><tr><th>Rang</th><th>Ermittlungsteam</th>${rk.map(k => `<th>${esc(RUNDEN[k].mission + ' ' + RUNDEN[k].titel.split(':')[0])}</th>`).join('')}<th>Summe</th></tr>
+    ${z.map(x => `<tr><td>${1 + z.filter(y => y.sum > x.sum).length}.</td><td><i style="background:${TEAMS[x.e].farbe}"></i>EG ${x.e} ${esc(TEAMS[x.e].name)}</td>${x.per.map(p => `<td>${p}</td>`).join('')}<td>${x.sum}</td></tr>`).join('')}</table>
+    <p style="margin-top:8mm">Punkte je Runde: Platzpunkte plus Bonus minus Joker. Gleiche Summe ergibt den gleichen Rang.</p></body></html>`;
+  const w = window.open('', 'druck'); if (!w) return toast('Bitte Pop-ups für diese Seite erlauben');
+  w.document.write(html); w.document.close(); w.focus(); w.print();
+}
 function toast(t) { const e = $('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(e._t); e._t = setTimeout(() => e.style.display = 'none', 4000); }</script></body></html>
