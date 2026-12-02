@@ -1,0 +1,19 @@
+{
+  "rules": {
+    "s": {
+      "$sid": {
+        ".read": "auth != null",
+        "meta": { ".write": "auth.token.email === 'LEHRKRAFT@EMAIL.DE'" },
+        "v": { ".write": "auth.token.email === 'LEHRKRAFT@EMAIL.DE'" },
+        "in": {
+          ".write": "auth.token.email === 'LEHRKRAFT@EMAIL.DE'",
+          "$r": {
+            "$eg": {
+              ".write": "auth != null && $eg.matches(/^[1-6]$/) && root.child('s/' + $sid + '/meta/offen').val() === true && root.child('s/' + $sid + '/meta/runde').val() === $r && root.child('s/' + $sid + '/v/' + $r + '/' + $eg + '/st').val() !== 'ok' && (!root.child('s/' + $sid + '/v/' + $r + '/' + $eg + '/bis').exists() || root.child('s/' + $sid + '/v/' + $r + '/' + $eg + '/bis').val() < now) && !data.child('at').exists()"
+            }
+          }
+        }
+      }
+    }
+  }
+}

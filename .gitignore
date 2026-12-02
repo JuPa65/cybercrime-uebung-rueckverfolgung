@@ -1,0 +1,6 @@
+node_modules/
+tools/loesungen.json
+t.mjs
+package.json
+package-lock.json
+*.zip

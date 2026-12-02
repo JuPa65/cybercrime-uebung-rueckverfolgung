@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>Lehrkraft | Übung Rückverfolgung</title><link rel="stylesheet" href="css.css">
+<style>
+.grid{display:grid;grid-template-columns:340px 1fr;gap:16px}@media(max-width:1000px){.grid{grid-template-columns:1fr}}
+.rb{display:flex;flex-wrap:wrap;gap:6px}.rb button.on{background:var(--blue);color:#fff}
+#qr svg,#qrBig svg{width:100%;height:auto;display:block}
+.code{font-size:34px;font-weight:800;letter-spacing:4px;color:var(--blue);text-align:center}
+.q1{border:3px solid var(--blue)}.qhead{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.qhead .pl{font-size:28px;font-weight:800;color:var(--blue)}
+.r{color:var(--ok);font-weight:700}.f{color:var(--err);font-weight:700}
+tr.bad td{background:#fff1f1}
+.tm{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
+.tm div{background:#fff;border-radius:10px;padding:10px;border-top:6px solid;box-shadow:0 1px 2px #0001}
+#big{position:fixed;inset:0;background:#fff;display:none;align-items:center;justify-content:center;flex-direction:column;z-index:9;cursor:pointer}
+#big #qrBig{width:min(70vh,80vw)}#big .code{font-size:60px}
+.toast{position:fixed;top:14px;right:14px;background:var(--blue);color:#fff;padding:14px 20px;border-radius:10px;font-size:20px;display:none;z-index:10}
+</style></head><body>
+<header><h1>Lehrkraft: Übung Rückverfolgung</h1><span class="sub" id="hSub"></span><span style="flex:1"></span><span id="hUser"></span></header>
+<main id="app"><p class="muted">Lade …</p></main>
+<div id="big" title="Klicken zum Schließen"><div id="qrBig"></div><div class="code" id="codeBig"></div><div class="muted" id="urlBig" style="font-size:20px"></div></div>
+<div class="toast" id="toast"></div>
+<script src="js/qrcode.js"></script>
+<script type="module">
+import { openStore, esc, IS_DEMO } from './js/store.js';
+import { RUNDEN, TEAMS, PUNKTE, STRAFE_SEK } from './js/runden.js';
+import { ENC } from './js/loesung.enc.js';
+import { LEHRKRAFT_EMAIL } from './js/config.js';
+const $ = id => document.getElementById(id), app = $('app');
+let st, LOES = null, sid = localStorage.getItem('ccu-sid') || '', meta = null, inp = {}, ver = {}, alle = {}, offs = [], seen = new Set(), tick = null;
+
+// ---------- Lösung entschlüsseln ----------
+async function entschluesseln(pw) {
+  const b = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b(ENC.salt), iterations: 200000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b(ENC.iv) }, key, b(ENC.data))));
+}
+
+// ---------- Start und Anmeldung ----------
+(async () => {
+  st = await openStore();
+  const user = st.demo ? { email: 'Demo' } : await st.waitAuth();
+  if (!user || user.isAnonymous) return loginForm();
+  weiter(user.email);
+})();
+function loginForm(msg = '') {
+  app.innerHTML = `<div class="card" style="max-width:420px"><h2>Anmelden</h2>${msg ? `<p class="f">${esc(msg)}</p>` : ''}
+   <p><input id="em" type="email" placeholder="E-Mail" style="width:100%" value="${esc(LEHRKRAFT_EMAIL)}"></p><p><input id="pw" type="password" placeholder="Passwort" style="width:100%"></p>
+   <button class="pri" id="li">Anmelden</button></div>`;
+  $('li').onclick = async () => { try { await st.login($('em').value.trim(), $('pw').value); weiter($('em').value.trim()); } catch (e) { loginForm('Anmeldung fehlgeschlagen'); } };
+}
+async function weiter(email) {
+  $('hUser').innerHTML = `${esc(email)}${IS_DEMO ? ' <span class="pill" style="background:#FB8C00">DEMO</span>' : ''} <button id="lo" style="padding:4px 10px;font-size:13px">Abmelden</button>`;
+  $('lo').onclick = async () => { await st.logout(); location.reload(); };
+  const pw = localStorage.getItem('ccu-lpw');
+  try { if (!pw) throw 0; LOES = await entschluesseln(pw); } catch { return kennwortForm(); }
+  if (!sid) return sitzungForm(); verbinden();
+}
+function kennwortForm(msg = '') {
+  app.innerHTML = `<div class="card" style="max-width:420px"><h2>Lösungs-Kennwort</h2><p class="muted">Die Lösungen sind verschlüsselt. Das Kennwort bleibt in diesem Browser gespeichert.</p>${msg ? `<p class="f">${esc(msg)}</p>` : ''}
+  <p><input id="lp" type="password" style="width:100%"></p><button class="pri" id="lb">Entsperren</button></div>`;
+  $('lb').onclick = async () => { try { LOES = await entschluesseln($('lp').value); localStorage.setItem('ccu-lpw', $('lp').value); sid ? verbinden() : sitzungForm(); } catch { kennwortForm('Kennwort falsch'); } };
+}
+function neuerCode() { const z = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; return Array.from(crypto.getRandomValues(new Uint8Array(5)), x => z[x % z.length]).join(''); }
+function sitzungForm() {
+  app.innerHTML = `<div class="card" style="max-width:520px"><h2>Neue Sitzung</h2>
+   <p>Kurs <input id="ku" placeholder="z. B. P 26/1 A"></p>
+   <p>Teams <select id="tn"><option>4</option><option selected>5</option><option value="6">6 (mit Kojak)</option></select></p>
+   <button class="pri" id="mk">Sitzung anlegen</button>
+   <hr><p>Oder vorhandenen Sitzungscode öffnen: <input id="alt" size="8" style="text-transform:uppercase"> <button id="op">Öffnen</button></p></div>`;
+  $('mk').onclick = async () => { sid = neuerCode(); await st.set(`s/${sid}/meta`, { kurs: $('ku').value.trim(), teams: Number($('tn').value), runde: 'm1r1', offen: false, angelegt: st.ts }); localStorage.setItem('ccu-sid', sid); verbinden(); };
+  $('op').onclick = () => { sid = $('alt').value.trim().toUpperCase(); if (sid) { localStorage.setItem('ccu-sid', sid); verbinden(); } };
+}
+
+// ---------- Live-Daten ----------
+function verbinden() {
+  offs.forEach(f => f && f()); offs = [];
+  offs.push(st.on(`s/${sid}/meta`, v => { const alt = meta?.runde; meta = v; inp = (alle.in || {})[v?.runde] || {}; ver = (alle.v || {})[v?.runde] || {}; if (!v) { sid = ''; localStorage.removeItem('ccu-sid'); return sitzungForm(); } if (alt !== v.runde) seen = new Set(); render(); }));
+  offs.push(st.on(`s/${sid}/in`, v => { alle.in = v || {}; inp = (v || {})[meta?.runde] || {}; meldungenPruefen(); render(); }));
+  offs.push(st.on(`s/${sid}/v`, v => { alle.v = v || {}; ver = (v || {})[meta?.runde] || {}; render(); }));
+}
+const studUrl = () => new URL('index.html?s=' + sid + (IS_DEMO ? '&demo' : ''), location.href).href;
+function qrSvg() { const q = qrcode(0, 'M'); q.addData(studUrl()); q.make(); return q.createSvgTag({ cellSize: 8, margin: 2, scalable: true }); }
+
+function schlange() {
+  return Object.entries(inp).filter(([k, i]) => i?.at && ver[k]?.st !== 'ok' && i.at > (ver[k]?.t || 0)).sort((a, b) => a[1].at - b[1].at).map(([k, i]) => ({ eg: Number(k), ...i }));
+}
+const okAnz = () => Object.values(ver).filter(v => v?.st === 'ok').length;
+function meldungenPruefen() {
+  for (const m of schlange()) { const key = m.eg + ':' + m.at; if (!seen.has(key)) { seen.add(key); if (seen.size > 0) { ton(); toast(`EG ${m.eg} ${TEAMS[m.eg].name} meldet fertig`); } } }
+}
+function vergleich(sel) {
+  const r = RUNDEN[meta.runde], L = LOES[meta.runde] || {}; const per = {}; let gesamt = 0;
+  const zeilen = r.karten.map(k => { const g = sel?.[k.id], ok = g === L[k.id]; if (!ok) { gesamt++; const m = g || 'nicht zugeordnet'; per[m] = (per[m] || 0) + 1; } return { k, g, l: L[k.id], ok }; });
+  return { zeilen, gesamt, per };
+}
+async function urteilFehler(m) {
+  const c = vergleich(m.sel);
+  await st.set(`s/${sid}/v/${meta.runde}/${m.eg}`, { st: 'fehler', bis: st.now() + STRAFE_SEK * 1000, t: st.now(), fb: { gesamt: c.gesamt, per: c.per } });
+  await st.remove(`s/${sid}/in/${meta.runde}/${m.eg}`);
+}
+async function urteilOk(m) {
+  const platz = okAnz() + 1, pts = PUNKTE[platz - 1] || 0;
+  await st.set(`s/${sid}/v/${meta.runde}/${m.eg}`, { st: 'ok', platz, pts, t: st.now(), fehler: vergleich(m.sel).gesamt });
+}
+
+// ---------- Darstellung ----------
+function render() {
+  clearInterval(tick);
+  if (!meta || !LOES) return;
+  const r = RUNDEN[meta.runde], n = meta.teams || 5, S = schlange();
+  $('hSub').textContent = (meta.kurs ? 'Kurs ' + meta.kurs + ' | ' : '') + 'Sitzung ' + sid;
+  const runden = Object.entries(RUNDEN).map(([k, x]) => `<button data-r="${k}" class="${k === meta.runde ? 'on' : ''}">${esc(x.mission + ' ' + x.titel.split(':')[0])}</button>`).join('');
+  const erste = S[0];
+  let pruef = `<div class="card"><h2 style="margin-top:0">Fertigmeldungen</h2><p class="muted">Noch keine Meldung offen.</p></div>`;
+  if (erste) {
+    const c = vergleich(erste.sel), platz = okAnz() + 1;
+    pruef = `<div class="card q1"><div class="qhead"><span class="pl">Fertig ${platz}</span><span class="pill" style="background:${TEAMS[erste.eg].farbe};font-size:20px">EG ${erste.eg} ${esc(TEAMS[erste.eg].name)}</span>
+      <span class="big ${c.gesamt > (r.toleranz || 0) ? 'f' : 'r'}">${c.gesamt ? c.gesamt + ' falsch' : 'alles richtig'}${r.toleranz ? ` (Toleranz ${r.toleranz}: ${c.gesamt <= r.toleranz ? 'bestanden' : 'nicht bestanden'})` : ''}</span><span style="flex:1"></span>
+      <button class="${c.gesamt > (r.toleranz || 0) ? 'err' : ''}" id="bF">Fehler (${STRAFE_SEK} s Sperre)</button><button class="ok" id="bO" ${c.gesamt > (r.toleranz || 0) ? 'style="opacity:.55"' : ''}>Richtig: Platz ${platz}, +${PUNKTE[platz - 1] || 0}</button></div>
+      <table style="margin-top:10px"><tr><th>Karte</th><th>Inhalt</th><th>Team</th><th>Lösung</th></tr>${c.zeilen.map(z => `<tr class="${z.ok ? '' : 'bad'}"><td><b>${esc(z.k.nr)}</b></td><td class="${z.k.mono ? 'mono' : ''}">${esc(z.k.text)}</td><td class="${z.ok ? 'r' : 'f'}">${esc(z.g || '–')}</td><td>${esc(z.l)}</td></tr>`).join('')}</table>
+      ${S.length > 1 ? `<p class="muted">Danach in der Schlange: ${S.slice(1).map((m, i) => `Fertig ${platz + i + 1}: EG ${m.eg} ${esc(TEAMS[m.eg].name)}`).join(' | ')}</p>` : ''}</div>`;
+  }
+  const kacheln = Array.from({ length: n }, (_, i) => i + 1).map(e => {
+    const i = inp[e] || {}, v = ver[e] || {}; let s;
+    if (v.st === 'ok') s = `<b class="r">Platz ${v.platz}, +${v.pts}</b>`;
+    else if (v.st === 'fehler' && v.bis > st.now()) s = `<b class="f">Sperre <span data-bis="${v.bis}"></span></b>`;
+    else if (i.at && i.at > (v.t || 0)) s = `<b>gemeldet, Fertig ${okAnz() + S.findIndex(m => m.eg === e) + 1}</b>`;
+    else s = `${Object.keys(i.sel || {}).length} von ${r.karten.length} zugeordnet${v.st === 'fehler' ? ' (nach Fehler)' : ''}`;
+    return `<div style="border-color:${TEAMS[e].farbe}"><b>EG ${e}</b> ${esc(TEAMS[e].name)}<br>${s}</div>`;
+  }).join('');
+  const pkt = Array.from({ length: n }, (_, i) => i + 1).map(e => { const per = Object.keys(RUNDEN).map(k => alle.v?.[k]?.[e]?.st === 'ok' ? alle.v[k][e].pts : 0); return `<tr><td><span class="pill" style="background:${TEAMS[e].farbe}">EG ${e}</span> ${esc(TEAMS[e].name)}</td>${per.map(p => `<td>${p || ''}</td>`).join('')}<td><b>${per.reduce((a, b) => a + b, 0)}</b></td></tr>`; }).join('');
+  app.innerHTML = `<div class="grid"><div>
+    <div class="card"><div id="qr"></div><div class="code">${sid}</div><p class="muted" style="text-align:center;word-break:break-all;font-size:12px">${esc(studUrl())}</p><button class="pri" id="bBig" style="width:100%">QR groß für den Beamer</button></div>
+    <div class="card"><h3 style="margin-top:0">Runde</h3><div class="rb">${runden}</div>
+      <p style="margin-bottom:0">${meta.offen ? '<b class="r">freigegeben</b>' : '<b class="muted">gesperrt (Studierende warten)</b>'}</p>
+      <p><button class="${meta.offen ? '' : 'pri'}" id="bOffen">${meta.offen ? 'Runde sperren' : 'Runde freigeben'}</button> <button id="bReset">Runde zurücksetzen</button></p></div>
+    <div class="card"><h3 style="margin-top:0">Punkte</h3><table><tr><th>Team</th>${Object.keys(RUNDEN).map(k => `<th>${k.slice(2).toUpperCase()}</th>`).join('')}<th>Summe</th></tr>${pkt}</table>
+      <p class="muted" style="font-size:13px">Platzpunkte bitte noch im Leaderboard eintragen.</p><button id="bNeu">Neue Sitzung</button></div>
+  </div><div>${pruef}<div class="card"><h3 style="margin-top:0">${esc(r.mission + ' ' + r.titel)}</h3><div class="tm">${kacheln}</div></div></div></div>`;
+  $('qr').innerHTML = qrSvg();
+  app.querySelectorAll('[data-r]').forEach(b => b.onclick = () => st.update(`s/${sid}/meta`, { runde: b.dataset.r, offen: false }));
+  $('bOffen').onclick = () => st.update(`s/${sid}/meta`, { offen: !meta.offen });
+  $('bReset').onclick = async () => { if (confirm('Alle Eingaben und Ergebnisse dieser Runde löschen?')) { await st.remove(`s/${sid}/in/${meta.runde}`); await st.remove(`s/${sid}/v/${meta.runde}`); } };
+  $('bNeu').onclick = () => { if (confirm('Neue Sitzung anlegen? Die alte bleibt unter ihrem Code erhalten.')) { offs.forEach(f => f && f()); sid = ''; localStorage.removeItem('ccu-sid'); meta = null; sitzungForm(); } };
+  $('bBig').onclick = () => { $('qrBig').innerHTML = qrSvg(); $('codeBig').textContent = 'Code ' + sid; $('urlBig').textContent = studUrl().replace(/^https?:\/\//, ''); $('big').style.display = 'flex'; };
+  if (erste) { $('bF').onclick = () => urteilFehler(erste); $('bO').onclick = () => urteilOk(erste); }
+  const upd = () => { let neu = false; app.querySelectorAll('[data-bis]').forEach(x => { const l = Math.ceil((+x.dataset.bis - st.now()) / 1000); if (l <= 0) neu = true; x.textContent = '0:' + String(Math.max(0, l)).padStart(2, '0'); }); if (neu) render(); };
+  upd(); tick = setInterval(upd, 500);
+}
+$('big').onclick = () => { $('big').style.display = 'none'; };
+function toast(t) { const e = $('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(e._t); e._t = setTimeout(() => e.style.display = 'none', 4000); }
+let ac; function ton() { try { ac = ac || new AudioContext(); const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = 880; g.gain.setValueAtTime(.2, ac.currentTime); g.gain.exponentialRampToValueAtTime(.001, ac.currentTime + .4); o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + .4); } catch {} }
+</script></body></html>
