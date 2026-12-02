@@ -23,38 +23,68 @@ export const RUNDEN = {
     ].map(([id, text]) => ({ id, nr: id, text, gruppe: 'matte', mono: true })),
   },
   m1r2: {
-    mission: 'M1', titel: 'Runde 2: Vergabe-Puzzle',
+    mission: 'M1', titel: 'Runde 2: Vergabe-Puzzle', toleranz: 2, misch: true,
     auftrag: 'Kuvert B1: Ebenen von oben nach unten, dazu Beschreibung und Beispiel. Kuvert B2: jede RIR ihrer Region zuordnen. Dann alles eintippen und „Fertig melden“.',
     gruppen: {
       platz: { titel: 'Ebene: Platz von oben', kat: ['1 (oben)', '2', '3', '4 (unten)'] },
-      ebene: { titel: 'Gehört zur Ebene', kat: ['IANA', 'RIR', 'LIR', 'Endkunde'] },
-      region: { titel: 'Region', kat: ['Afrika', 'Asien-Pazifik', 'Nordamerika', 'Lateinamerika und Karibik', 'Europa, Naher Osten und Zentralasien'] },
+      ebene: { titel: 'Gehört zur Ebene', misch: true, kat: ['Endkunde', 'IANA', 'LIR', 'RIR'] },
+      region: { titel: 'Region', misch: true, kat: ['Afrika', 'Asien-Pazifik', 'Europa, Naher Osten und Zentralasien', 'Lateinamerika und Karibik', 'Nordamerika'] },
     },
+    // Kürzel und Reihenfolge sind absichtlich neutral: diese Datei ist öffentlich und darf die Lösung nicht verraten.
     karten: [
-      ...['IANA', 'RIR', 'LIR', 'Endkunde'].map((t, i) => ({ id: 'E' + i, nr: 'Ebene', text: t, gruppe: 'platz' })),
-      { id: 'B0', nr: 'Beschreibung', text: 'Verteilt den weltweiten Pool an Adressblöcken an fünf regionale Vergabestellen.', gruppe: 'ebene' },
-      { id: 'B1', nr: 'Beschreibung', text: 'Regionale Vergabestelle für einen Kontinent oder eine Weltregion.', gruppe: 'ebene' },
-      { id: 'B2', nr: 'Beschreibung', text: 'Gibt Adressen an ihre Kunden weiter, meist ein Internetprovider.', gruppe: 'ebene' },
-      { id: 'B3', nr: 'Beschreibung', text: 'Bekommt für seinen Anschluss eine Adresse, statisch oder dynamisch.', gruppe: 'ebene' },
-      { id: 'X1', nr: 'Beispiel', text: 'RIPE NCC in Amsterdam', gruppe: 'ebene' },
-      { id: 'X2', nr: 'Beispiel', text: 'Telekom Deutschland GmbH', gruppe: 'ebene' },
-      { id: 'X3', nr: 'Beispiel', text: 'Familie Meier mit Glasfaseranschluss in Göttelborn', gruppe: 'ebene' },
-      ...['AfriNIC', 'APNIC', 'ARIN', 'LACNIC', 'RIPE NCC'].map((t, i) => ({ id: 'R' + i, nr: 'RIR', text: t, gruppe: 'region' })),
+      { id: 't2', nr: 'Ebene', text: 'LIR', gruppe: 'platz' },
+      { id: 'q4', nr: 'Ebene', text: 'IANA', gruppe: 'platz' },
+      { id: 'h9', nr: 'Ebene', text: 'Endkunde', gruppe: 'platz' },
+      { id: 'm7', nr: 'Ebene', text: 'RIR', gruppe: 'platz' },
+      { id: 'n2', nr: 'Beispiel', text: 'Telekom Deutschland GmbH', gruppe: 'ebene' },
+      { id: 'z1', nr: 'Beschreibung', text: 'Bekommt für seinen Anschluss eine Adresse, statisch oder dynamisch.', gruppe: 'ebene' },
+      { id: 'd3', nr: 'Beschreibung', text: 'Verteilt den weltweiten Pool an Adressblöcken an fünf regionale Vergabestellen.', gruppe: 'ebene' },
+      { id: 'f6', nr: 'Beispiel', text: 'RIPE NCC in Amsterdam', gruppe: 'ebene' },
+      { id: 'p5', nr: 'Beschreibung', text: 'Gibt Adressen an ihre Kunden weiter, meist ein Internetprovider.', gruppe: 'ebene' },
+      { id: 'c7', nr: 'Beispiel', text: 'Familie Meier mit Glasfaseranschluss in Göttelborn', gruppe: 'ebene' },
+      { id: 'w8', nr: 'Beschreibung', text: 'Regionale Vergabestelle für einen Kontinent oder eine Weltregion.', gruppe: 'ebene' },
+      { id: 'v4', nr: 'RIR', text: 'LACNIC', gruppe: 'region' },
+      { id: 'g5', nr: 'RIR', text: 'AfriNIC', gruppe: 'region' },
+      { id: 'j6', nr: 'RIR', text: 'RIPE NCC', gruppe: 'region' },
+      { id: 'b8', nr: 'RIR', text: 'ARIN', gruppe: 'region' },
+      { id: 'x3', nr: 'RIR', text: 'APNIC', gruppe: 'region' },
     ],
   },
   m1r3: {
-    mission: 'M1', titel: 'Runde 3: Türsteher (Ports)',
+    mission: 'M1', titel: 'Runde 3: Türsteher (Ports)', toleranz: 1, misch: true,
     auftrag: 'Legt Tür- und Paketkarten ins Türsteher-Haus. Dann jedes Paket der richtigen Tür (Port) zuordnen und „Fertig melden“.',
     gruppen: { port: { titel: 'Tür (Port)', kat: ['21', '22', '25', '53', '80', '443', '993'] } },
     karten: [
-      ['P1', 'Ein großes ISO-Abbild wird von einem Dateiserver heruntergeladen.'],
-      ['P2', 'Eine Administratorin meldet sich verschlüsselt per Kommandozeile auf einem entfernten Server an.'],
-      ['P3', 'Der Mailserver von GMX liefert eine E-Mail an den Mailserver der FHSV aus.'],
-      ['P4', 'Das iPad fragt nach, welche IP-Adresse zu fhsv.saarland.de gehört.'],
-      ['P5', 'Jemand ruft eine alte Webseite auf, im Adressfeld steht http://'],
-      ['P6', 'Online-Banking im Browser, im Adressfeld steht https://'],
-      ['P7', 'Die Mail-App holt verschlüsselt neue Nachrichten vom IMAP-Server.'],
-    ].map(([id, text]) => ({ id, nr: id, text, gruppe: 'port' })),
+      ['u7', 'Das iPad fragt nach, welche IP-Adresse zu fhsv.saarland.de gehört.'],
+      ['r5', 'Die Mail-App holt verschlüsselt neue Nachrichten vom IMAP-Server.'],
+      ['a4', 'Ein großes ISO-Abbild wird von einem Dateiserver heruntergeladen.'],
+      ['y8', 'Online-Banking im Browser, im Adressfeld steht https://'],
+      ['e2', 'Der Mailserver von GMX liefert eine E-Mail an den Mailserver der FHSV aus.'],
+      ['k3', 'Jemand ruft eine alte Webseite auf, im Adressfeld steht http://'],
+      ['s9', 'Eine Administratorin meldet sich verschlüsselt per Kommandozeile auf einem entfernten Server an.'],
+    ].map(([id, text]) => ({ id, nr: 'Paket', text, gruppe: 'port' })), // Kürzel neutral, siehe Runde 2
   },
 };
 export const STRAFE_SEK = 60;
+
+// Phasenplan je Mission: [von Minute, bis Minute, Name, Runde (falls gewertet)]
+export const PHASEN = {
+  M1: [[0, 15, 'Organisatorisches'], [15, 20, 'Story, Regeln, Dashboard erklären'], [20, 30, 'Infokarten lesen'],
+    [30, 40, 'Runde 1: IP-Sortierduell', 'm1r1'], [40, 42, 'Nachspielzeit'], [42, 50, 'Auflösung 1 und Fragen'],
+    [50, 53, 'Runde 2 erklären'], [53, 63, 'Runde 2: Vergabe-Puzzle', 'm1r2'], [63, 69, 'Auflösung 2 und Fragen'],
+    [69, 72, 'Runde 3 am Poster erklären'], [72, 82, 'Runde 3: Türsteher (Ports)', 'm1r3'], [82, 87, 'Auflösung 3 und Fragen'],
+    [87, 90, 'Stand und Ausblick']],
+};
+export const MISSION = { M1: 'M1 Die Hausnummer im Netz' };
+
+// Punkte eines Teams in einer Runde: Platzpunkte plus Bonus minus Joker. meta.b und meta.j schreibt nur die Lehrkraft.
+export const rundenPunkte = (meta, v, r, eg) => (v?.[r]?.[eg]?.st === 'ok' ? v[r][eg].pts || 0 : 0) + (meta?.b?.[r]?.[eg] || 0) - (meta?.j?.[r]?.[eg] ? 1 : 0);
+
+// Feste Mischung je Sitzung, Team und Gruppe: gleiche Reihenfolge bei jedem Neuaufbau, aber nicht die Lösungsreihenfolge.
+export function misch(arr, seed) {
+  let h = 2166136261; for (const c of seed) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) { h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; const j = (h >>> 0) % (i + 1); [a[i], a[j]] = [a[j], a[i]]; }
+  if (a.length > 1 && a.every((x, i) => x === arr[i])) a.push(a.shift()); // nie die Ausgangsreihenfolge
+  return a;
+}

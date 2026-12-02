@@ -22,7 +22,7 @@
 <main id="app"><p class="muted">Lade …</p></main>
 <script type="module">
 import { openStore, esc, IS_DEMO } from './js/store.js';
-import { RUNDEN, TEAMS, STRAFE_SEK } from './js/runden.js';
+import { RUNDEN, TEAMS, misch } from './js/runden.js';
 const $ = id => document.getElementById(id), app = $('app');
 const q = new URLSearchParams(location.search); let sid = (q.get('s') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 let st, meta = null, inp = {}, ver = {}, eg = null, offs = [], tick = null, lokal = {};
@@ -85,9 +85,11 @@ function render() {
   else if (s === 'gemeldet') top = `<div class="state s-sent"><h2>Gemeldet: Fertig ${platzInSchlange() ?? ''}</h2><div>Die Lehrkraft prüft. Bitte warten.</div></div>`;
   const fb = v.st === 'fehler' && s !== 'ok' && v.fb ? `<div class="fb"><b>Hinweis zur letzten Meldung: ${v.fb.gesamt} ${v.fb.gesamt === 1 ? 'Karte ist' : 'Karten sind'} falsch.</b><br>${Object.entries(v.fb.per || {}).map(([k, n]) => esc(k) + ': ' + n + ' falsch').join(' | ')}</div>` : '';
   const edit = s === 'arbeit';
-  const grp = Object.entries(r.gruppen).map(([gk, g]) => `<div class="grp"><h3>${esc(g.titel)}</h3>${r.karten.filter(k => k.gruppe === gk).map(k => `
+  // Runden mit misch: Karten je Gruppe durcheinander, Antworten nur bei Gruppen mit misch (sonst verrät die Reihenfolge die Lösung)
+  const seed = sid + ':' + eg + ':' + meta.runde + ':';
+  const grp = Object.entries(r.gruppen).map(([gk, g]) => { const ks = r.karten.filter(k => k.gruppe === gk), kat = g.misch ? misch(g.kat, seed + gk + ':k') : g.kat; return `<div class="grp"><h3>${esc(g.titel)}</h3>${(r.misch ? misch(ks, seed + gk) : ks).map(k => `
     <div class="k ${lokal[k.id] ? 'set' : ''}"><div><div class="nr">${esc(k.nr)}</div><div class="tx ${k.mono ? 'mono' : ''}">${esc(k.text)}</div></div>
-    <div class="opts">${g.kat.map(c => `<button data-k="${esc(k.id)}" data-c="${esc(c)}" class="${lokal[k.id] === c ? 'on' : ''}" ${edit ? '' : 'disabled'}>${esc(c)}</button>`).join('')}</div></div>`).join('')}</div>`).join('');
+    <div class="opts">${kat.map(c => `<button data-k="${esc(k.id)}" data-c="${esc(c)}" class="${lokal[k.id] === c ? 'on' : ''}" ${edit ? '' : 'disabled'}>${esc(c)}</button>`).join('')}</div></div>`).join('')}</div>`; }).join('');
   const fertig = r.karten.filter(k => lokal[k.id]).length, alle = r.karten.length;
   app.innerHTML = `${top}<div class="card"><h2 style="margin:0 0 6px">${esc(r.mission)} ${esc(r.titel)}</h2><div class="muted">${esc(r.auftrag)}${r.toleranz ? ` Bis zu ${r.toleranz} Fehler sind erlaubt.` : ''}</div></div>${fb}${grp}
     <div class="bar"><button class="pri" id="fertig" ${edit && fertig === alle ? '' : 'disabled'}>Fertig melden</button><span class="big">${fertig} von ${alle} zugeordnet</span></div>`;

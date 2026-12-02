@@ -37,7 +37,8 @@ async function firebaseStore() {
   let offset = 0; D.onValue(D.ref(db, '.info/serverTimeOffset'), s => { offset = s.val() || 0; });
   const st = {
     demo: false, get uid() { return auth.currentUser?.uid; }, now: () => Date.now() + offset, ts: D.serverTimestamp(),
-    async anon() { if (!auth.currentUser) await A.signInAnonymously(auth); },
+    // Erst den gespeicherten Anmeldestand abwarten, sonst würde eine angemeldete Lehrkraft im selben Browser abgemeldet.
+    async anon() { await auth.authStateReady(); if (!auth.currentUser) await A.signInAnonymously(auth); },
     async login(email, pw) { await A.signInWithEmailAndPassword(auth, email, pw); return true; },
     async logout() { await A.signOut(auth); },
     waitAuth: () => new Promise(r => { const u = A.onAuthStateChanged(auth, x => { u(); r(x); }); }),

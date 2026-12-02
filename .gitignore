@@ -4,3 +4,4 @@ t.mjs
 package.json
 package-lock.json
 *.zip
+.claude/
