@@ -1,0 +1,26 @@
+/* shortcut: v2 ist eine Kopie der drei Seiten mit neuem Design (Rueckfall ist der Hauptordner); nach bestandenem Unterrichtstest zusammenfuehren. */
+/* Design Lagezentrum (Team-Seite und Lehrkraft-Konsole): dunkle Einsatzleitwand.
+   --blue ist die Akzentfarbe, --on die Schrift darauf, --tc die Farbe des eigenen Teams. Nur Systemschriften, nichts aus dem Netz. */
+:root{--blue:#29d3ff;--on:#061223;--bg:#061223;--card:#0a1c33;--line:#17406b;--ink:#d7ecff;--ok:#3ddc84;--err:#ff5c77;--mut:#7fb6d6;--tc:var(--blue)}
+*{box-sizing:border-box}
+body{margin:0;font-family:Bahnschrift,"DIN Alternate","Segoe UI",system-ui,Arial,sans-serif;background:var(--bg);color:var(--ink);
+  background-image:linear-gradient(#0e2a4a55 1px,transparent 1px),linear-gradient(90deg,#0e2a4a55 1px,transparent 1px);background-size:32px 32px;background-attachment:fixed}
+header{background:#04101f;color:#fff;padding:12px 20px;display:flex;gap:16px;align-items:center;flex-wrap:wrap;border-bottom:4px solid var(--tc)}
+header h1{font-size:20px;margin:0;letter-spacing:.02em}header .sub{color:var(--mut);font-size:14px}
+main{padding:16px 20px;max-width:1300px;margin:0 auto}
+h2,h3{color:#fff}
+button{font:inherit;border:1px solid #2a5f92;border-radius:4px;padding:10px 16px;background:#0e2744;color:var(--ink);cursor:pointer;min-height:44px}
+button:hover{border-color:var(--blue)}button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #fff;outline-offset:2px}
+button.pri{background:var(--blue);border-color:var(--blue);color:var(--on);font-weight:700}
+button.ok{background:#1f9d57;border-color:#1f9d57;color:#fff;font-weight:700}
+button.err{background:#d32f4a;border-color:#d32f4a;color:#fff;font-weight:700}
+.card{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:16px;margin-bottom:14px}
+.muted{color:var(--mut)}.big{font-size:22px}
+input,select{font:inherit;padding:9px 10px;border:1px solid #2a5f92;border-radius:4px;background:#04101f;color:var(--ink);min-height:44px}
+.pill{display:inline-block;border-radius:3px;padding:4px 10px;color:#fff;font-weight:700;font-size:14px}
+table{border-collapse:collapse;width:100%}td,th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{color:var(--mut);font-weight:400}
+.mono{font-family:Consolas,'Courier New',monospace;word-break:break-all}
+summary{cursor:pointer}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cybercrime Übung Rückverfolgung</title><link rel="stylesheet" href="css.css?v=3">
+<style>
+.teams{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+.teams button{padding:22px 10px;color:#fff;font-size:20px;font-weight:700;border:0}
+.grp h3{margin:18px 0 8px;color:var(--blue);letter-spacing:.04em}
+.k{display:grid;grid-template-columns:minmax(220px,1fr) 2fr;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:4px;padding:10px 12px;margin-bottom:8px;border-left:6px solid #2a5f92}
+.k.set{border-left-color:var(--tc)}
+.k .nr{font-weight:800;color:var(--blue);font-size:18px}.k .tx{font-size:15px;margin-top:2px;color:#fff}
+.opts{display:flex;flex-wrap:wrap;gap:8px}.opts button{padding:9px 12px;font-size:15px}
+.opts button.on{background:var(--blue);border-color:var(--blue);color:var(--on);font-weight:700}
+.bar{position:sticky;bottom:0;background:#061223ee;backdrop-filter:blur(4px);padding:12px 0;display:flex;gap:16px;align-items:center;border-top:1px solid var(--line)}
+.bar button{font-size:20px;padding:14px 28px}
+.state{border-radius:4px;padding:26px;text-align:center;color:#fff;margin-bottom:14px}
+.state h2{margin:0 0 8px;font-size:30px;color:inherit}.state .cd{font-size:64px;font-weight:800}
+.s-wait{background:#1d3a5c}.s-sent{background:var(--blue);color:var(--on)}.s-err{background:#d32f4a}.s-ok{background:#1f9d57}
+.fb{background:#3a1220;border:2px solid var(--err);border-radius:4px;padding:12px 16px;margin-bottom:12px}
+@media(max-width:700px){.k{grid-template-columns:1fr}}
+</style></head><body>
+<header><h1>Einsatzbefehl Ermittlung Rückverfolgung</h1><span class="sub" id="hSub"></span><span style="flex:1"></span><span id="hTeam"></span></header>
+<main id="app"><p class="muted">Lade …</p></main>
+<script type="module">
+import { openStore, esc, IS_DEMO } from '../js/store.js';
+import { RUNDEN, TEAMS, misch } from '../js/runden.js';
+const $ = id => document.getElementById(id), app = $('app');
+const q = new URLSearchParams(location.search); let sid = (q.get('s') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+let st, meta = null, inp = {}, ver = {}, eg = null, offs = [], tick = null, lokal = {};
+
+if (!sid) {
+  app.innerHTML = `<div class="card"><h2>Sitzungscode eingeben</h2><p class="muted">Der Code steht unter dem QR-Code auf dem Beamer.</p>
+  <input id="code" maxlength="8" style="font-size:28px;width:220px;text-transform:uppercase"> <button class="pri" id="go">Weiter</button></div>`;
+  $('go').onclick = () => { const c = $('code').value.trim().toUpperCase(); if (c) location.search = '?s=' + encodeURIComponent(c) + (IS_DEMO ? '&demo' : ''); };
+} else start();
+
+async function start() {
+  st = await openStore();
+  try { await st.anon(); } catch (e) { app.innerHTML = '<div class="card">Anmeldung fehlgeschlagen: ' + esc(e.message) + '</div>'; return; }
+  eg = Number(sessionStorage.getItem('ccu-eg-' + sid)) || null;
+  st.on(`s/${sid}/meta`, v => { meta = v; rewire(); render(); });
+}
+function R() { return meta && RUNDEN[meta.runde]; }
+function rewire() {
+  offs.forEach(f => f && f()); offs = [];
+  if (!meta?.runde) return;
+  const r = meta.runde;
+  offs.push(st.on(`s/${sid}/in/${r}`, v => { inp = v || {}; syncLokal(); render(); }));
+  offs.push(st.on(`s/${sid}/v/${r}`, v => { ver = v || {}; render(); }));
+}
+let pend = false;
+function syncLokal() { if (pend) return; const mine = inp[eg]; lokal = { ...(mine?.sel || {}) }; }
+const mein = () => inp[eg] || {}, meinV = () => ver[eg] || {};
+function status() {
+  const i = mein(), v = meinV();
+  if (v.st === 'ok') return 'ok';
+  if (v.st === 'fehler' && v.bis > st.now()) return 'sperre';
+  if (i.at && i.at > (v.t || 0)) return 'gemeldet';
+  return 'arbeit';
+}
+function platzInSchlange() {
+  const p = Object.entries(inp).filter(([k, i]) => i?.at && (ver[k]?.st !== 'ok') && i.at > (ver[k]?.t || 0)).sort((a, b) => a[1].at - b[1].at);
+  const ok = Object.values(ver).filter(v => v?.st === 'ok').length;
+  const idx = p.findIndex(([k]) => Number(k) === eg); return idx < 0 ? null : ok + idx + 1;
+}
+function render() {
+  clearInterval(tick);
+  $('hSub').textContent = meta?.kurs ? 'Kurs ' + meta.kurs : '';
+  if (!meta) { app.innerHTML = `<div class="card">Sitzung <b>${esc(sid)}</b> ist noch nicht gestartet. Bitte warten.</div>`; return; }
+  const n = meta.teams || 5;
+  document.documentElement.style.setProperty('--tc', eg && eg <= n ? TEAMS[eg].farbe : 'var(--blue)'); // Teamfarbe zieht sich durch die Seite
+  if (!eg || eg > n) {
+    $('hTeam').innerHTML = '';
+    app.innerHTML = `<div class="card"><h2>Welches Ermittlungsteam seid ihr?</h2><div class="teams">${Array.from({ length: n }, (_, i) => i + 1).map(i => `<button data-eg="${i}" style="background:${TEAMS[i].farbe}">EG ${i}<br><small>${esc(TEAMS[i].name)}</small></button>`).join('')}</div></div>`;
+    app.querySelectorAll('[data-eg]').forEach(b => b.onclick = () => { eg = Number(b.dataset.eg); sessionStorage.setItem('ccu-eg-' + sid, eg); syncLokal(); render(); });
+    return;
+  }
+  const t = TEAMS[eg];
+  $('hTeam').innerHTML = `<span class="pill" style="background:${t.farbe};font-size:17px">EG ${eg} ${esc(t.name)}</span> <button id="wechsel" style="padding:4px 10px;font-size:13px">Team wechseln</button>`;
+  $('wechsel').onclick = () => { if (confirm('Team wirklich wechseln?')) { eg = null; sessionStorage.removeItem('ccu-eg-' + sid); render(); } };
+  const r = R();
+  if (!r || !meta.offen) { app.innerHTML = `<div class="state s-wait"><h2>Bitte warten</h2><div>Die nächste Runde wird gleich freigegeben.</div></div>`; return; }
+  const s = status(), v = meinV();
+  let top = '';
+  if (s === 'ok') top = `<div class="state s-ok"><h2>Richtig! Platz ${v.platz}</h2><div class="big">+${v.pts} Punkte für EG ${eg} ${esc(t.name)}</div>${v.fehler ? `<div>Bestanden mit ${v.fehler} ${v.fehler === 1 ? 'Fehler' : 'Fehlern'} (erlaubt sind ${r.toleranz}). Welche, klärt die Auflösung.</div>` : ''}</div>`;
+  else if (s === 'sperre') top = `<div class="state s-err"><h2>Leider nicht richtig</h2><div class="cd" id="cd"></div><div>Denkt nach, dann gebt alles neu ein.</div></div>`;
+  else if (s === 'gemeldet') top = `<div class="state s-sent"><h2>Gemeldet: Fertig ${platzInSchlange() ?? ''}</h2><div>EG ${eg} ${esc(t.name)}: Die Lehrkraft prüft. Bitte warten.</div></div>`;
+  const fb = v.st === 'fehler' && s !== 'ok' && v.fb ? `<div class="fb"><b>Hinweis zur letzten Meldung: ${v.fb.gesamt} ${v.fb.gesamt === 1 ? 'Karte ist' : 'Karten sind'} falsch.</b><br>${Object.entries(v.fb.per || {}).map(([k, n]) => esc(k) + ': ' + n + ' falsch').join(' | ')}</div>` : '';
+  const edit = s === 'arbeit';
+  // Runden mit misch: Karten je Gruppe durcheinander, Antworten nur bei Gruppen mit misch (sonst verrät die Reihenfolge die Lösung)
+  const seed = sid + ':' + eg + ':' + meta.runde + ':';
+  const grp = Object.entries(r.gruppen).map(([gk, g]) => { const ks = r.karten.filter(k => k.gruppe === gk), kat = g.misch ? misch(g.kat, seed + gk + ':k') : g.kat; return `<div class="grp"><h3>${esc(g.titel)}</h3>${(r.misch ? misch(ks, seed + gk) : ks).map(k => `
+    <div class="k ${lokal[k.id] ? 'set' : ''}"><div><div class="nr">${esc(k.nr)}</div><div class="tx ${k.mono ? 'mono' : ''}">${esc(k.text)}</div></div>
+    <div class="opts">${kat.map(c => `<button data-k="${esc(k.id)}" data-c="${esc(c)}" class="${lokal[k.id] === c ? 'on' : ''}" ${edit ? '' : 'disabled'}>${esc(c)}</button>`).join('')}</div></div>`).join('')}</div>`; }).join('');
+  const fertig = r.karten.filter(k => lokal[k.id]).length, alle = r.karten.length;
+  app.innerHTML = `${top}<div class="card"><h2 style="margin:0 0 6px">${esc(r.mission)} ${esc(r.titel)}</h2><div class="muted">${esc(r.auftrag)}${r.toleranz ? ` Bis zu ${r.toleranz} Fehler sind erlaubt.` : ''}</div></div>${fb}${grp}
+    <div class="bar"><button class="pri" id="fertig" ${edit && fertig === alle ? '' : 'disabled'}>Fertig melden</button><span class="big">${fertig} von ${alle} zugeordnet</span></div>`;
+  app.querySelectorAll('.opts button').forEach(b => b.onclick = () => waehle(b.dataset.k, b.dataset.c));
+  $('fertig').onclick = melden;
+  if (s === 'sperre') { const up = () => { const l = Math.max(0, Math.ceil((v.bis - st.now()) / 1000)); const e = $('cd'); if (e) e.textContent = '0:' + String(l).padStart(2, '0'); if (l <= 0) render(); }; up(); tick = setInterval(up, 250); }
+}
+let wt = null;
+function waehle(k, c) {
+  if (status() !== 'arbeit') return;
+  lokal[k] = lokal[k] === c ? undefined : c; if (!lokal[k]) delete lokal[k];
+  render(); pend = true; clearTimeout(wt); wt = setTimeout(async () => { try { await st.set(`s/${sid}/in/${meta.runde}/${eg}/sel`, Object.keys(lokal).length ? lokal : null); } catch (e) { fehler(e); } pend = false; }, 250);
+}
+async function melden() {
+  if (!confirm('Wirklich fertig melden? Danach könnt ihr nichts mehr ändern.')) return;
+  clearTimeout(wt); pend = false;
+  try { await st.update(`s/${sid}/in/${meta.runde}/${eg}`, { sel: lokal, at: st.ts }); } catch (e) { fehler(e); }
+}
+function fehler(e) { alert('Speichern nicht möglich: ' + (e.message || e)); }
+</script></body></html>
