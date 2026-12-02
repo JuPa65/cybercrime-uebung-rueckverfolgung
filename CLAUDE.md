@@ -53,7 +53,27 @@ Studiengruppen 25 bis 29 Personen, 5 Teams (EG 1 bis 5, EG 6 Kojak als Reserve),
 * Offene Alternative: Hosting als ILIAS-HTML-Lernmodul (Studierenden-Login), vorher prüfen, ob FHoeD-ILIAS Verbindungen nach außen sperrt. Nicht entschieden.
 * M1 ohne Pause ist eine bewusste Ausnahme von Jürgens Regel „ZE 90 Min. inklusive 5 Min. Pause“.
 
-## Nächste Schritte (Reihenfolge)
+## Stand 02.12.2026 abends (gilt vor dem Abschnitt darüber)
+* Firebase läuft: Projekt cybercrime-uebung-it, Realtime Database europe-west1, Anmeldung anonym und E-Mail/Passwort. Konfiguration in js/config.js, LEHRKRAFT_EMAIL bleibt dort leer (Repo ist öffentlich).
+* Regeln aus database.rules.json sind veröffentlicht und gegen die echte Datenbank geprüft (anonym: meta, v, Fremdfelder, gefälschte Meldezeit, fremde Runde werden abgelehnt; Zuordnen geht).
+* Das GitHub-Repo wurde am 02.12. gelöscht und neu angelegt, weil alte Commits ein Kennwort enthielten. Nie wieder Kennwörter, E-Mail oder Lösungen committen.
+* Zwei Fassungen, gleiche Datenbank, gleiche Sitzungen:
+  * Hauptordner: eingefrorene Rückfall-Fassung (altes Design, getestet). Nicht mehr ändern, bis v2 im Unterricht bestanden hat.
+  * Ordner v2/: neues Design (Beamer „Fallakte“, Team-Seite und Konsole „Lagezentrum“) plus Rückfall-Knöpfe „Fertig“ und „Fehler“ von Hand, Phasenlisten, QR groß, Sitzungsliste, Punktestand drucken. v2 lädt die Skripte aus ../js/.
+* Neu in beiden: beamer.html (nur Anzeige, Punkte automatisch, Töne nach Klick auf „Ton einschalten“), Uhr mit Phasenplan in meta.uhr, Bonus in meta.b, Joker in meta.j, Ton in meta.ton, Bonusfragen in der verschlüsselten Lösung unter bonus.
+* Karten von Runde 2 und 3 haben neutrale Kürzel und stehen in runden.js nicht in Lösungsreihenfolge. Das muss so bleiben, auch für M2 und M3.
+* Echttest am 02.12. abends mit Edge und Handy: Runden 1 bis 3 mit einem Team bestanden, Ton geht. Nicht im Browser-Fenster der Claude-App testen (dort ersetzt „Beamer-Seite öffnen“ die Konsole, lokale Dateien bleiben bei „Lade …“).
+* Jürgens Entscheidungen: Toleranz Runde 2 bis 2 Fehler, Runde 3 bis 1 Fehler, volle Platzpunkte bei Bestehen, keine automatische Sperre am Ende der Uhr.
+
+## Plan ab 03.12.2026
+1. Lösungs-Kennwort ersetzen (Jürgen führt `node tools/verschluesseln.mjs <Kennwort>` selbst aus, dann hochladen). Das jetzige ist schwach und war früher öffentlich. Jürgen will es bis nach dem Unterricht am 03.12. behalten.
+2. Erfahrungen aus dem Unterricht am 03.12. einarbeiten.
+3. Beamer-Seite folgt der Konsole automatisch auf eine neue Sitzung.
+4. M2 und M3 auf Konsole und Beamer sichtbar machen, Rundendaten und Phasenpläne für M2 und M3, Gesamtwertung mit Siegerehrung wie im alten Leaderboard.
+5. Wenn v2 bestanden hat: v2 in den Hauptordner übernehmen und die Doppelung auflösen.
+6. Später: Lehrkraft in den Regeln über die UID statt über die E-Mail prüfen, Team-Eingaben an das Gerät binden.
+
+## Nächste Schritte (Reihenfolge, Stand mittags, Punkte 1 bis 4 sind erledigt)
 1. Firebase einrichten mit Jürgen: Projekt cybercrime-uebung, Realtime Database (europe-west1, gesperrt), Authentication: Anonym und E-Mail/Passwort, Lehrkraft-Nutzer, autorisierte Domain jupa65.github.io, Regeln aus database.rules.json, Web-App-Konfiguration in js/config.js.
 2. Echttest mit zwei Geräten (Laptop Lehrkraft, Tablet oder Handy als Team), Regeln prüfen.
 3. Beamer-Seite `beamer.html` (neu, nur Anzeige, für alle): Phase und große Uhr mit Phasenband und „Danach“, je Team Säule in Teamfarbe mit Punkten, „FÜHRT“, Status live (arbeitet x/12, gemeldet, Strafzeit, Platz), Einblendungen mit Ton (meldet fertig, übernimmt die Führung), Reiter M1, M2, M3, Gesamt, QR-Code mit Sitzungscode. Keine Lösungen. Design wie altes Leaderboard (Saarland-Blau #1F3864, Teamfarben, Teamsymbole).
