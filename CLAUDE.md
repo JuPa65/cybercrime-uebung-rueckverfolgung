@@ -92,6 +92,9 @@ Studiengruppen 25 bis 29 Personen, 5 Teams (EG 1 bis 5, EG 6 Kojak als Reserve),
 ## Neuer Zeitplan M1 (90 Min., ohne Pause, Entwurf)
 0–15 Organisatorisches (15) | 15–20 Story, Regeln, Dashboard erklären (5) | 20–30 Infokarten lesen (10) | 30–40 Runde 1 (10) | 40–42 Nachspielzeit (2) | 42–50 Auflösung 1 (8) | 50–53 Runde 2 erklären (3) | 53–63 Runde 2 (10) | 63–69 Auflösung 2 (6) | 69–72 Runde 3 erklären (3) | 72–82 Runde 3 (10) | 82–87 Auflösung 3 (5) | 87–90 Stand und Ausblick (3)
 
+## Material M1: erledigt am 02.12.2026 spät
+Jürgen hat „los“ gesagt. Im M1-Ordner liegen Lehrskript V7, Kartensets V5 (PDF), Checklisten V5, Auflösungshilfe V3, Ergebnisblatt V4, Farbpunkte V2, Kurzanleitung V2, Änderungsprotokoll V7, Vorversionen in _to_delete. Erzeugt unter Windows 11 mit Node (Paket docx global), Word und Edge statt Playwright und LibreOffice. Angepasste Generatoren: Dashboard-Ordner, 2026-12-02_Generatoren_Windows-Ergaenzung_V1.zip. Offen: Erklärfolie, Material M2 und M3. Die Liste darunter ist damit bis auf Punkt 5 erledigt.
+
 ## Gesammelte Material-Änderungen (erst nach „los“)
 1. IP-Karten auf das 12er-Set, IP-14 neu drucken (Datei 2026-12-02_M1_IP-14_Nachdruck_V1.pdf liegt schon im M1-Ordner).
 2. Umschläge A, B1 (Ebenen), B2 (Regionen), C; Farbpunkte entsprechend.
